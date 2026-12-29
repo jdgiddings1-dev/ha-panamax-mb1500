@@ -25,6 +25,7 @@ class FakeUps:
         self.received, self.writers = [], []
         self.drop = 0  # number of queries to swallow
         self.obey = True
+        self.answers = True
 
     async def start(self):
         self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
@@ -53,7 +54,8 @@ class FakeUps:
                 if self.drop:
                     self.drop -= 1
                     continue
-                self.reply(msg)
+                if self.answers:
+                    self.reply(msg)
         except (asyncio.IncompleteReadError, OSError):
             pass
 

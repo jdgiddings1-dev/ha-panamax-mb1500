@@ -9,6 +9,7 @@ import aiohttp
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.helpers import config_validation as cv
 
 from .client import DEFAULT_PORT, STATUS_QUERIES, PanamaxClient, PanamaxError
 from .const import DOMAIN
@@ -68,7 +69,7 @@ class PanamaxConfigFlow(ConfigFlow, domain=DOMAIN):
                     ): str,
                     vol.Required(
                         CONF_PORT, default=shown.get(CONF_PORT, DEFAULT_PORT)
-                    ): int,
+                    ): cv.port,
                 }
             ),
             errors=errors,

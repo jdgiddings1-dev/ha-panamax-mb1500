@@ -1,8 +1,10 @@
 # Panamax MB1500 for Home Assistant
 
-A custom integration for the Panamax MB1500 UPS that works over your local
-network, through the BlueBOLT-CV1 card. It doesn't use the BlueBOLT cloud, and it
-leaves the USB port free for a NAS or computer.
+The Panamax MB1500 is a 1500 VA rack-mount [battery backup](https://panamax.com/battery-backups)
+for home theater and network equipment, with four outlet banks that can be switched
+separately. This custom integration lets Home Assistant monitor and control it over
+your local network, through the BlueBOLT-CV1 card. It doesn't use the BlueBOLT cloud,
+and it leaves the USB port free for a NAS or computer.
 
 ## What you need
 
@@ -52,6 +54,17 @@ folder of your Home Assistant configuration, then restart.
 3. Enter the address. Leave the port at 23 unless you changed it on the card.
 
 If the address changes later, choose **Reconfigure** on the integration.
+
+## Remove
+
+1. Go to **Settings > Devices & services > Panamax MB1500**, open the menu next to the
+   entry, and choose **Delete**.
+2. If you installed it with HACS, remove it there too. If you copied it by hand, delete
+   the `custom_components/panamax_mb1500` folder.
+3. Restart Home Assistant.
+
+Removing it changes nothing on the UPS. Outlet banks and the buzzer stay the way you
+last set them.
 
 ## Good to know
 

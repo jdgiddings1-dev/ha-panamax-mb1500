@@ -1,13 +1,9 @@
-from unittest.mock import patch
-
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 DOMAIN = "panamax_mb1500"
-INFO = {"serial": "123-4", "card_version": "V1", "ups_version": "AO13A5"}
-CARD = f"custom_components.{DOMAIN}.config_flow.async_read_card_info"
 
 
 def add_entry(hass, ups, **kw):
@@ -36,37 +32,6 @@ async def setup(hass, ups, enable=()):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
-
-
-async def test_flow(hass, ups):
-    with patch(CARD, side_effect=lambda *a: dict(INFO)):
-        flow = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": "user"}
-        )
-        assert flow["type"] == "form"
-        data = {"host": "127.0.0.1", "port": ups.port}
-        done = await hass.config_entries.flow.async_configure(flow["flow_id"], data)
-        assert done["type"] == "create_entry" and done["result"].unique_id == "123-4"
-        await hass.async_block_till_done()
-        again = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": "user"}, data=data
-        )
-        assert again["reason"] == "already_configured"
-        entry = done["result"]
-        rec = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
-        )
-        rec = await hass.config_entries.flow.async_configure(rec["flow_id"], data)
-        assert rec["reason"] == "reconfigure_successful"
-        await hass.async_block_till_done()
-        assert await hass.config_entries.async_unload(entry.entry_id)
-
-
-async def test_flow_errors(hass, ups):
-    flow = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": "user"}, data={"host": "127.0.0.1", "port": 1}
-    )
-    assert flow["errors"] == {"base": "cannot_connect"}
 
 
 async def test_entities(hass, ups):

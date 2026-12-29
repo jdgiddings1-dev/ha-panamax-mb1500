@@ -3,12 +3,27 @@
     "step": {
       "user": {
         "title": "Panamax MB1500",
-        "description": "The IP address is shown on the UPS display under Setup > System Info.",
-        "data": { "host": "IP address", "port": "Telnet port" }
+        "description": "Reserve the card's address in your router first, so it doesn't change.",
+        "data": {
+          "host": "IP address",
+          "port": "Telnet port"
+        },
+        "data_description": {
+          "host": "The address of the UPS's BlueBOLT-CV1 network card, for example 192.0.2.10. You can find it on the UPS display under Setup > System Info.",
+          "port": "The port the card uses for telnet. This is 23 unless you changed it on the card."
+        }
       },
       "reconfigure": {
         "title": "Change the address",
-        "data": { "host": "IP address", "port": "Telnet port" }
+        "data": {
+          "host": "IP address",
+          "port": "Telnet port"
+        },
+        "description": "Enter the new address of the same UPS. Your entities and their history are kept.",
+        "data_description": {
+          "host": "The address of the UPS's BlueBOLT-CV1 network card, for example 192.0.2.10. You can find it on the UPS display under Setup > System Info.",
+          "port": "The port the card uses for telnet. This is 23 unless you changed it on the card."
+        }
       }
     },
     "error": {
