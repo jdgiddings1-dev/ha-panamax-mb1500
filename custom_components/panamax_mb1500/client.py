@@ -21,6 +21,8 @@ CONNECT_TIMEOUT = 8
 # Replies start within about 0.5 s and their lines come about 0.1 s apart.
 REPLY_TIMEOUT = 1.2
 ATTEMPTS = 3
+# Time for the UPS to act on a command before its state is read back.
+ACT_TIME = 1.0
 # The card drops a message sent right on the heels of a reply.
 SETTLE = 0.15
 
@@ -75,15 +77,18 @@ class PanamaxClient:
         self._lock = asyncio.Lock()
         self._news = asyncio.Event()
         self._last_line = 0.0
+        self._closed = False
 
     @property
     def connected(self) -> bool:
         return self._reader_task is not None and not self._reader_task.done()
 
     async def connect(self) -> None:
+        if self._closed:
+            raise PanamaxError("the client is closed")
         if self.connected:
             return
-        await self.close()
+        await self._disconnect()
         try:
             async with asyncio.timeout(CONNECT_TIMEOUT):
                 reader, self._writer = await asyncio.open_connection(
@@ -94,6 +99,11 @@ class PanamaxClient:
         self._reader_task = asyncio.create_task(self._read(reader))
 
     async def close(self) -> None:
+        """Disconnect for good, also when an update is still running."""
+        self._closed = True
+        await self._disconnect()
+
+    async def _disconnect(self) -> None:
         task, self._reader_task = self._reader_task, None
         writer, self._writer = self._writer, None
         if task:
@@ -191,23 +201,23 @@ class PanamaxClient:
             try:
                 silent = 0 if await self.query(message, keys) else silent + 1
             except PanamaxError:
-                await self.close()
+                await self._disconnect()
                 raise
             if silent == 2:
-                await self.close()
+                await self._disconnect()
                 raise PanamaxError("connected, but the UPS did not answer")
 
-    async def update_config(self) -> None:
-        await self.query(CONFIG_QUERY, CONFIG_KEYS)
+    async def update_config(self) -> bool:
+        return await self.query(CONFIG_QUERY, CONFIG_KEYS)
 
     async def command(self, message: str, check: str, key: str, expected: str) -> None:
         """Send a command once, then read the state back to confirm it."""
         async with self._lock:
             await self.connect()
             await self._send(message)
-            # Give the UPS time to act, so the check does not read the old state.
-            await asyncio.sleep(1)
-        await self.query(check, frozenset({key}))
+            await asyncio.sleep(ACT_TIME)
+        if not await self.query(check, frozenset({key})):
+            raise PanamaxError(f"sent {message!r}, but the UPS did not confirm it")
         if self.values.get(key) != expected:
             raise PanamaxError(
                 f"sent {message!r}, but {key} is {self.values.get(key)!r}"
@@ -225,6 +235,6 @@ class PanamaxClient:
 
     async def cycle_bank(self, bank: int, delay: int) -> None:
         """Turn a bank off, then on again after `delay` seconds (done by the card)."""
-        async with self._lock:
-            await self.connect()
-            await self._send(f"#CYCLE {bank}:{delay}")
+        await self.command(
+            f"#CYCLE {bank}:{delay}", "?OUTLETSTAT", f"BANK{bank}", "OFF"
+        )

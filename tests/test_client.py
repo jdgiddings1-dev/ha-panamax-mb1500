@@ -68,3 +68,41 @@ async def test_refused_command_raises(ups):
         await client.set_bank(2, False)
     assert ups.received.count("!SWITCH 2 OFF") == 1
     await client.close()
+
+
+async def test_unconfirmed_command_raises(ups):
+    """An old value that happens to match does not count as a confirmation."""
+    client = PanamaxClient("127.0.0.1", ups.port)
+    await client.update()
+    assert client.values["BANK1"] == "ON"
+    ups.answers = False
+    with pytest.raises(PanamaxError, match="did not confirm"):
+        await client.set_bank(1, True)
+    await client.close()
+
+
+async def test_ignored_power_cycle_raises(ups):
+    client = PanamaxClient("127.0.0.1", ups.port)
+    ups.obey = False
+    with pytest.raises(PanamaxError, match="BANK2 is 'ON'"):
+        await client.cycle_bank(2, 10)
+    assert ups.received.count("#CYCLE 2:10") == 1
+    await client.close()
+
+
+async def test_noise_is_ignored(ups):
+    client = PanamaxClient("127.0.0.1", ups.port)
+    ups.special = {"?LOADSTAT": ["INVALID_PARAMETER", "", "LOAD=007"]}
+    await client.update()
+    assert client.values["LOAD"] == "007"
+    assert "INVALID_PARAMETER" not in client.values
+    await client.close()
+
+
+async def test_closed_client_stays_closed(ups):
+    client = PanamaxClient("127.0.0.1", ups.port)
+    await client.update()
+    await client.close()
+    with pytest.raises(PanamaxError, match="closed"):
+        await client.update()
+    await ups.wait_for_connections(0)

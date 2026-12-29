@@ -45,12 +45,6 @@ class PanamaxSwitch(PanamaxEntity, SwitchEntity):
     """A switch whose key is also the name of the reported value."""
 
     @property
-    def available(self) -> bool:
-        return (
-            super().available and self.entity_description.key in self.coordinator.data
-        )
-
-    @property
     def is_on(self) -> bool | None:
         value = self.coordinator.data.get(self.entity_description.key)
         return None if value is None else value == "ON"

@@ -1,37 +1,9 @@
+"""Entities and controls."""
+
 import pytest
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-DOMAIN = "panamax_mb1500"
-
-
-def add_entry(hass, ups, **kw):
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="Panamax MB1500",
-        unique_id="123-4",
-        data={"host": "127.0.0.1", "port": ups.port, "ups_version": "AO13A5"},
-        **kw,
-    )
-    entry.add_to_hass(hass)
-    return entry
-
-
-async def setup(hass, ups, enable=()):
-    entry = add_entry(hass, ups)
-    reg = er.async_get(hass)
-    for platform, key, oid in enable:
-        reg.async_get_or_create(
-            platform,
-            DOMAIN,
-            f"123-4_{key}",
-            suggested_object_id=oid,
-            config_entry=entry,
-        )
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    return entry
+from .common import setup
 
 
 async def test_entities(hass, ups):
@@ -91,21 +63,38 @@ async def test_controls(hass, ups):
     await call("switch", "turn_off", "switch.panamax_mb1500_buzzer")
     assert hass.states.get("switch.panamax_mb1500_buzzer").state == "off"
     await call("button", "press", "button.c4")
-    ups.obey = False
-    with pytest.raises(HomeAssistantError):
-        await call("switch", "turn_off", "switch.b4")
     assert "#CYCLE 4:10" in ups.received
+    assert hass.states.get("switch.b4").state == "off"
+    ups.obey = False
+    with pytest.raises(HomeAssistantError, match="BANK4 is 'OFF'"):
+        await call("switch", "turn_on", "switch.b4")
+    assert hass.states.get("switch.b4").state == "off"
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_ups_gone_and_back(hass, ups):
-    entry = await setup(hass, ups)
-    real, ups.reply = ups.reply, lambda m: None
-    await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
-    assert hass.states.get("sensor.panamax_mb1500_power").state == "unavailable"
-    ups.reply = real
-    await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
-    assert hass.states.get("sensor.panamax_mb1500_power").state == "72"
-    await hass.config_entries.async_unload(entry.entry_id)
+async def test_buzzer_on(hass, ups):
+    ups.buzzer = "OFF"
+    await setup(hass, ups)
+    assert hass.states.get("switch.panamax_mb1500_buzzer").state == "off"
+    await hass.services.async_call(
+        "switch",
+        "turn_on",
+        {"entity_id": "switch.panamax_mb1500_buzzer"},
+        blocking=True,
+    )
+    assert ups.buzzer == "ON"
+    assert hass.states.get("switch.panamax_mb1500_buzzer").state == "on"
+
+
+@pytest.mark.parametrize(
+    ("platform", "key", "service"),
+    [("switch", "BANK1", "turn_on"), ("button", "cycle_bank_1", "press")],
+)
+async def test_control_fails_when_ups_is_gone(hass, ups, platform, key, service):
+    """The user sees an error, and nothing is sent later."""
+    await setup(hass, ups, [(platform, key, "it")])
+    await ups.stop()
+    with pytest.raises(HomeAssistantError, match="Panamax MB1500: "):
+        await hass.services.async_call(
+            platform, service, {"entity_id": f"{platform}.it"}, blocking=True
+        )

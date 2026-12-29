@@ -10,7 +10,7 @@ and it leaves the USB port free for a NAS or computer.
 
 - A Panamax MB1500 with a **BlueBOLT-CV1** network card. The RS-232 card that came
   with the UPS won't work.
-- Home Assistant 2026.10 or newer, able to reach the card on ports 23 (telnet) and
+- Home Assistant 2026.12 or newer, able to reach the card on ports 23 (telnet) and
   80 (web).
 
 The Furman F1500-UPS shares its manual with the MB1500 and may work, but nobody has
@@ -29,7 +29,9 @@ tried it. If you do, please open an issue and say how it went.
 | Bank 1–4 switches | **Disabled by default** |
 | Power cycle bank 1–4 buttons | **Disabled by default.** Off for 10 seconds, then on again |
 
-Values refresh every 30 seconds.
+Values refresh every 30 seconds. If the UPS leaves out a single reading, that entity
+shows "unknown". If the UPS can't be reached at all, every entity becomes unavailable
+until it answers again.
 
 > [!WARNING]
 > The bank switches and power cycle buttons cut power at once, without shutting

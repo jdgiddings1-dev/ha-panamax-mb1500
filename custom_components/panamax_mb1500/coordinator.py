@@ -12,10 +12,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailedUnreachable,
+)
 
 from .client import PanamaxClient, PanamaxError
-from .const import DOMAIN, SCAN_INTERVAL, STALE_AFTER
+from .const import SCAN_INTERVAL, STALE_AFTER
 
 _LOGGER = logging.getLogger(__name__)
 CONFIG_EVERY = timedelta(minutes=10).total_seconds()
@@ -54,7 +57,7 @@ class PanamaxCoordinator(DataUpdateCoordinator[dict[str, str]]):
             hass,
             _LOGGER,
             config_entry=entry,
-            name=DOMAIN,
+            name=entry.title,
             update_interval=SCAN_INTERVAL,
         )
         self.client = PanamaxClient(
@@ -82,9 +85,11 @@ class PanamaxCoordinator(DataUpdateCoordinator[dict[str, str]]):
     async def _async_update_data(self) -> dict[str, str]:
         try:
             await self.client.update()
-            if time.monotonic() - self._config_read > CONFIG_EVERY:
-                await self.client.update_config()
+            if (
+                time.monotonic() - self._config_read > CONFIG_EVERY
+                and await self.client.update_config()
+            ):
                 self._config_read = time.monotonic()
         except PanamaxError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailedUnreachable(str(err)) from err
         return self.current()

@@ -84,12 +84,6 @@ class PanamaxSensor(PanamaxEntity, SensorEntity):
     """One reported value."""
 
     @property
-    def available(self) -> bool:
-        return (
-            super().available and self.entity_description.key in self.coordinator.data
-        )
-
-    @property
     def native_value(self) -> float | str | None:
         value = self.coordinator.data.get(self.entity_description.key)
         if value is None:

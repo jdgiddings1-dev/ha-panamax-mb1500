@@ -74,13 +74,6 @@ class PanamaxBinarySensor(PanamaxEntity, BinarySensorEntity):
     entity_description: PanamaxBinaryDescription
 
     @property
-    def available(self) -> bool:
-        return (
-            super().available
-            and self.entity_description.source in self.coordinator.data
-        )
-
-    @property
     def is_on(self) -> bool | None:
         if self.entity_description.source not in self.coordinator.data:
             return None

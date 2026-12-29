@@ -5,15 +5,11 @@ import pytest
 from custom_components.panamax_mb1500 import client
 
 
-@pytest.fixture(autouse=True, scope="session")
-def mock_bluetooth_adapters():
-    """Replace the test kit's Bluetooth mocks, which this integration never needs."""
-
-
 @pytest.fixture(autouse=True)
-def _custom(enable_custom_integrations, socket_enabled, monkeypatch):
+def _fast(socket_enabled, monkeypatch):
     monkeypatch.setattr(client, "REPLY_TIMEOUT", 0.2)
     monkeypatch.setattr(client, "SETTLE", 0.01)
+    monkeypatch.setattr(client, "ACT_TIME", 0.05)
 
 
 class FakeUps:
@@ -26,6 +22,7 @@ class FakeUps:
         self.drop = 0  # number of queries to swallow
         self.obey = True
         self.answers = True
+        self.special = {}  # query -> lines to answer instead
 
     async def start(self):
         self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
@@ -58,9 +55,19 @@ class FakeUps:
                     self.reply(msg)
         except (asyncio.IncompleteReadError, OSError):
             pass
+        finally:
+            if writer in self.writers:
+                self.writers.remove(writer)
+
+    async def wait_for_connections(self, count):
+        async with asyncio.timeout(2):
+            while len(self.writers) != count:
+                await asyncio.sleep(0.01)
 
     def reply(self, msg):
-        if msg == "?POWERSTAT":
+        if msg in self.special:
+            self.push(*self.special[msg])
+        elif msg == "?POWERSTAT":
             self.push(f"PWR={self.pwr}")
         elif msg == "?POWER":
             self.push("VOLTS_IN=121", "VOLTS_OUT=119", "WATTS=0072", "CURRENT=00.6")
@@ -76,6 +83,10 @@ class FakeUps:
             _, bank, state = msg.split()
             self.banks[int(bank)] = state
             self.push(f"BANK {bank} = {state}")
+        elif msg.startswith("#CYCLE") and self.obey:
+            bank = int(msg.split()[1].partition(":")[0])
+            self.banks[bank] = "OFF"
+            self.push(f"OUTLET{bank} = OFF")
         elif msg.startswith("!SET_BUZZER"):
             self.buzzer = msg.split()[1]
 
