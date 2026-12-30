@@ -1,0 +1,76 @@
+# Troubleshooting
+
+<details>
+<summary>Setup says "Could not connect to the network card"</summary>
+
+Home Assistant can't reach the address you entered on port 23 or port 80.
+
+1. Compare the address with the one on the UPS display, under **Setup > System Info**.
+2. Open `http://` followed by that address in a browser. You should see a page titled
+   **BlueBOLT-CV1**.
+3. If your devices are on separate networks, let Home Assistant reach the card on both
+   ports.
+
+</details>
+
+<details>
+<summary>Setup says "Connected, but the UPS did not answer"</summary>
+
+The card works, but the UPS is not responding through it. It can be busy with something
+else that talks to it.
+
+1. Close other telnet connections to the card.
+2. Wait a minute and try again.
+
+</details>
+
+<details>
+<summary>Setup says that the web page shows no BlueBOLT serial number</summary>
+
+The address belongs to another device, or to a card with a different web page, such as
+the BlueBOLT-CV2. If it is a BlueBOLT card, please open an issue.
+
+</details>
+
+<details>
+<summary>All entities are unavailable</summary>
+
+The UPS can't be reached. The integration keeps trying, and recovers by itself once the
+UPS answers.
+
+1. Check that the card's network cable is connected and its lights are on.
+2. Check whether its address changed. If so, choose **Reconfigure** on the integration
+   and enter the new one. Your entities and their history are kept.
+
+</details>
+
+<details>
+<summary>One entity is unknown</summary>
+
+The UPS left out that value for a few minutes, which can happen when it is busy. It
+normally returns with one of the next updates. If it stays unknown, please open an issue
+with a debug log.
+
+</details>
+
+<details>
+<summary>A change fails with "the UPS did not confirm it"</summary>
+
+The command was sent, but the answer got lost. **Check the entity, or the UPS itself,
+before you try again.** This matters most for a power cycle: a second one would cut the
+power twice.
+
+</details>
+
+<details>
+<summary>A bank turned off during an outage, while others stayed on</summary>
+
+Banks 3 and 4 turn off when the battery drops below their cutoff. At 100%, that can be as
+soon as the UPS switches to battery. Lower **Bank 3 battery cutoff** or **Bank 4 battery
+cutoff**, or move the equipment to bank 1 or 2, which have no cutoff.
+
+</details>
+
+**Still stuck?** Turn on debug logging on the integration's page, reproduce the problem,
+and attach the log to an issue. It contains every message to and from the UPS, and the
+card's IP address if it can't be reached.

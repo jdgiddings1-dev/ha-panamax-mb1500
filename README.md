@@ -6,15 +6,30 @@ separately. This custom integration lets Home Assistant monitor and control it o
 your local network, through the BlueBOLT-CV1 card. It doesn't use the BlueBOLT cloud,
 and it leaves the USB port free for a NAS or computer.
 
-## What you need
+## Use cases
 
-- A Panamax MB1500 with a **BlueBOLT-CV1** network card. The RS-232 card that came
-  with the UPS won't work.
-- Home Assistant 2026.12 or newer, able to reach the card on ports 23 (telnet) and
-  80 (web).
+With the UPS in Home Assistant, you can:
 
-The Furman F1500-UPS shares its manual with the MB1500 and may work, but nobody has
-tried it. If you do, please open an issue and say how it went.
+- Get a message on your phone when the power goes out, and when it comes back.
+- Shut down computers or a NAS in time, based on the battery level.
+- See how much power your rack or home theater uses, and how loaded the UPS is.
+- Decide which equipment stays on longest in an outage, by setting the battery cutoffs.
+- Restart a modem or router that hangs, without walking over to it.
+- Dim the display at night, or keep the outage alarm quiet while you sleep.
+
+## Supported devices
+
+| Device | Status |
+|---|---|
+| Panamax MB1500 with a BlueBOLT-CV1 card | **Works** |
+| Panamax MB1500 with a BlueBOLT-CV2 card | Not tried. Its manual says it takes the same telnet commands, but setup reads the serial number from the CV1's web page and may stop there. |
+| Furman F1500-UPS | Not tried. It uses the same commands. |
+| Any of these with the RS-232 card that came with it | Doesn't work. The integration needs a network card. |
+
+If you try one of the others, please open an issue and say how it went.
+
+You also need Home Assistant 2026.12 or newer, able to reach the card on ports 23
+(telnet) and 80 (web).
 
 ## What you get
 
@@ -23,10 +38,10 @@ tried it. If you do, please open an issue and say how it went.
 | Power, load, battery | Watts, % of capacity, % charged |
 | Input voltage, output voltage, output current | |
 | Power status | Normal, power lost, undervoltage, overvoltage, recovering or self-test |
-| On battery, low battery | For outage automations |
+| On battery, low battery | For [outage automations](https://github.com/jdgiddings1-dev/ha-panamax-mb1500/blob/main/docs/automations.md) |
 | Bank 1–4 | Whether each outlet bank is on |
 | Buzzer | Turns the outage alarm on or off |
-| Bank 3–4 battery cutoff | The battery level at which the bank turns off in an outage, 20–100% |
+| Bank 3–4 battery cutoff | The bank turns off in an outage when the battery drops below this, 20–100% |
 | Voltage regulation | Off, standard or sensitive |
 | Display brightness, scrolling and sleep | For example, to dim the display at night |
 | Bank 1–4 switches | **Disabled by default** |
@@ -41,6 +56,10 @@ every entity becomes unavailable until it answers again.
 > The bank switches and power cycle buttons cut power at once, without shutting
 > anything down first. Check what is plugged into a bank before you enable its
 > controls.
+
+> [!IMPORTANT]
+> The card's telnet port has no password. Anyone who can reach it can switch the
+> outlets, so keep it off guest networks and never expose it to the internet.
 
 ## Install
 
@@ -61,27 +80,13 @@ folder of your Home Assistant configuration, then restart.
 
 If the address changes later, choose **Reconfigure** on the integration.
 
-## Remove
+## More help
 
-1. Go to **Settings > Devices & services > Panamax MB1500**, open the menu next to the
-   entry, and choose **Delete**.
-2. If you installed it with HACS, remove it there too. If you copied it by hand, delete
-   the `custom_components/panamax_mb1500` folder.
-3. Restart Home Assistant.
-
-Removing it changes nothing on the UPS. Outlet banks and the buzzer stay the way you
-last set them.
-
-## Good to know
-
-- **The card's telnet port has no password.** Anyone who can reach it can switch the
-  outlets, so keep it off guest networks and never expose it to the internet.
-- **Banks 3 and 4 can turn off early in an outage.** Each has its own battery cutoff
-  that you can change here or in the UPS menu. At 100%, a bank may turn off as soon as
-  the UPS switches to battery. Put equipment that must stay up on bank 1 or 2.
-- **You can't raise a cutoff above the present battery level.** The UPS could turn the
-  bank off right away, so the integration refuses.
-- **Settings changed on the UPS itself** show up within about a minute.
+- [Automation examples](https://github.com/jdgiddings1-dev/ha-panamax-mb1500/blob/main/docs/automations.md): outage alerts, a low battery warning, and
+  dimming the display at night
+- [Troubleshooting](https://github.com/jdgiddings1-dev/ha-panamax-mb1500/blob/main/docs/troubleshooting.md): setup errors, missing values, and banks that
+  turn off early
+- [Known limitations](https://github.com/jdgiddings1-dev/ha-panamax-mb1500/blob/main/docs/limitations.md)
 
 ## What has been tested
 
@@ -93,10 +98,16 @@ Tested only against a simulated UPS, following the published protocol: switching
 power cycling banks, changing the battery cutoffs and voltage regulation, and what
 happens in a real outage. Reports from real units are welcome.
 
-## Problems
+## Remove
 
-Turn on debug logging on the integration's page, reproduce the problem, and attach
-the log to an issue. It shows every message sent to and received from the UPS.
+1. Go to **Settings > Devices & services > Panamax MB1500**, open the menu next to the
+   entry, and choose **Delete**.
+2. If you installed it with HACS, remove it there too. If you copied it by hand, delete
+   the `custom_components/panamax_mb1500` folder.
+3. Restart Home Assistant.
+
+Removing it changes nothing on the UPS. Outlet banks and the buzzer stay the way you
+last set them.
 
 ## Development
 
