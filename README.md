@@ -26,12 +26,16 @@ tried it. If you do, please open an issue and say how it went.
 | On battery, low battery | For outage automations |
 | Bank 1–4 | Whether each outlet bank is on |
 | Buzzer | Turns the outage alarm on or off |
+| Bank 3–4 battery cutoff | The battery level at which the bank turns off in an outage, 20–100% |
+| Voltage regulation | Off, standard or sensitive |
+| Display brightness, scrolling and sleep | For example, to dim the display at night |
 | Bank 1–4 switches | **Disabled by default** |
-| Power cycle bank 1–4 buttons | **Disabled by default.** Off for 10 seconds, then on again |
+| Power cycle bank 1–4 buttons | **Disabled by default.** Turns a bank off, then on again |
+| Power cycle time | **Disabled by default.** How long those buttons keep a bank off, from 5 seconds to 1 hour. Starts at 10 seconds |
 
-Values refresh every 30 seconds. If the UPS leaves out a single reading, that entity
-shows "unknown". If the UPS can't be reached at all, every entity becomes unavailable
-until it answers again.
+Readings refresh every 30 seconds, and settings about once a minute. If the UPS leaves
+out a single reading, that entity shows "unknown". If the UPS can't be reached at all,
+every entity becomes unavailable until it answers again.
 
 > [!WARNING]
 > The bank switches and power cycle buttons cut power at once, without shutting
@@ -73,16 +77,21 @@ last set them.
 - **The card's telnet port has no password.** Anyone who can reach it can switch the
   outlets, so keep it off guest networks and never expose it to the internet.
 - **Banks 3 and 4 can turn off early in an outage.** Each has its own battery cutoff
-  in the UPS menu. Put equipment that must stay up on bank 1 or 2.
+  that you can change here or in the UPS menu. At 100%, a bank may turn off as soon as
+  the UPS switches to battery. Put equipment that must stay up on bank 1 or 2.
+- **You can't raise a cutoff above the present battery level.** The UPS could turn the
+  bank off right away, so the integration refuses.
+- **Settings changed on the UPS itself** show up within about a minute.
 
 ## What has been tested
 
 Tested on one MB1500 (UPS firmware AO13A5, card firmware V1.3.059.026): setup, all
-readings, and the buzzer command (sent without changing the setting).
+readings, changing the display settings, and the buzzer command (sent without changing
+the setting).
 
 Tested only against a simulated UPS, following the published protocol: switching and
-power cycling banks, and what happens in a real outage. Reports from real units are
-welcome.
+power cycling banks, changing the battery cutoffs and voltage regulation, and what
+happens in a real outage. Reports from real units are welcome.
 
 ## Problems
 

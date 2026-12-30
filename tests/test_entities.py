@@ -73,7 +73,7 @@ async def test_controls(hass, ups):
 
 
 async def test_buzzer_on(hass, ups):
-    ups.buzzer = "OFF"
+    ups.config["BUZZER"] = "OFF"
     await setup(hass, ups)
     assert hass.states.get("switch.panamax_mb1500_buzzer").state == "off"
     await hass.services.async_call(
@@ -82,7 +82,7 @@ async def test_buzzer_on(hass, ups):
         {"entity_id": "switch.panamax_mb1500_buzzer"},
         blocking=True,
     )
-    assert ups.buzzer == "ON"
+    assert ups.config["BUZZER"] == "ON"
     assert hass.states.get("switch.panamax_mb1500_buzzer").state == "on"
 
 

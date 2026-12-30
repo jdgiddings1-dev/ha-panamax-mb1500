@@ -4,12 +4,20 @@ import pytest
 
 from custom_components.panamax_mb1500 import client
 
+# The other tests don't depend on timing, so they run with short waits.
+FAST = {
+    "REPLY_TIMEOUT": 0.2,
+    "LONGEST_REPLY": 0.5,
+    "SETTLE": 0.01,
+    "ACT_TIME": 0.05,
+}
+REAL = {name: getattr(client, name) for name in FAST}
+
 
 @pytest.fixture(autouse=True)
 def _fast(socket_enabled, monkeypatch):
-    monkeypatch.setattr(client, "REPLY_TIMEOUT", 0.2)
-    monkeypatch.setattr(client, "SETTLE", 0.01)
-    monkeypatch.setattr(client, "ACT_TIME", 0.05)
+    for name, value in FAST.items():
+        monkeypatch.setattr(client, name, value)
 
 
 class FakeUps:
@@ -17,12 +25,25 @@ class FakeUps:
 
     def __init__(self):
         self.banks = {n: "ON" for n in range(1, 5)}
-        self.pwr, self.buzzer = "NORMAL", "ON"
+        self.pwr, self.battery = "NORMAL", 100
+        self.config = {
+            "BTHRESH3": "100",
+            "BTHRESH4": "040",
+            "BUZZER": "ON",
+            "AVR": "STANDARD",
+            "FEEDBACK": "ON",
+            "LINEFEED": "ON",
+            "BRIGHTNESS": "100",
+            "SCROLL_MODE": "OFF",
+            "SLEEP_MODE": "OFF",
+        }
         self.received, self.writers = [], []
         self.drop = 0  # number of queries to swallow
         self.obey = True
         self.answers = True
         self.special = {}  # query -> lines to answer instead
+        self.lose = {}  # start of a message -> how many of them to lose
+        self.confirms = True  # answers a command with the new value
 
     async def start(self):
         self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
@@ -65,6 +86,10 @@ class FakeUps:
                 await asyncio.sleep(0.01)
 
     def reply(self, msg):
+        for start, count in self.lose.items():
+            if msg.startswith(start) and count:
+                self.lose[start] -= 1
+                return
         if msg in self.special:
             self.push(*self.special[msg])
         elif msg == "?POWERSTAT":
@@ -76,19 +101,45 @@ class FakeUps:
         elif msg == "?LOADSTAT":
             self.push("LOAD=007")
         elif msg == "?BATTERYSTAT":
-            self.push("BATTERY=100")
+            self.push(f"BATTERY={self.battery:03d}")
         elif msg == "?LIST_CONFIG":
-            self.push("BTHRESH3=100", f"BUZZER={self.buzzer}", "AVR=STANDARD")
+            self.push(*(f"{key}={value}" for key, value in self.config.items()))
         elif msg.startswith("!SWITCH") and self.obey:
             _, bank, state = msg.split()
             self.banks[int(bank)] = state
-            self.push(f"BANK {bank} = {state}")
+            self.confirm(f"BANK {bank} = {state}")
         elif msg.startswith("#CYCLE") and self.obey:
             bank = int(msg.split()[1].partition(":")[0])
             self.banks[bank] = "OFF"
-            self.push(f"OUTLET{bank} = OFF")
-        elif msg.startswith("!SET_BUZZER"):
-            self.buzzer = msg.split()[1]
+            self.confirm(f"OUTLET{bank} = OFF")
+        elif msg.startswith("!SET_") and self.obey:
+            self.change_setting(*msg.split())
+
+    def confirm(self, line):
+        if self.confirms:
+            self.push(line)
+
+    def change_setting(self, command, *args):
+        """Accept only what the manual lists."""
+        if command == "!SET_BATTHRESH":
+            bank, level = map(int, args)
+            valid = bank in (3, 4) and level in range(20, 101, 10)
+            key, value = f"BTHRESH{bank}", f"{level:03d}"
+        else:
+            key, allowed = {
+                "!SET_AVR": ("AVR", "OFF STANDARD SENSITIVE"),
+                "!SET_BRIGHT": ("BRIGHTNESS", "100 075 050 025"),
+                "!SET_BUZZER": ("BUZZER", "ON OFF"),
+                "!SET_SCROLLMODE": ("SCROLL_MODE", "5SEC 10SEC OFF"),
+                "!SET_SLEEPMODE": ("SLEEP_MODE", "30SEC 60SEC OFF"),
+            }[command]
+            (value,) = args
+            valid = value in allowed.split()
+        if valid:
+            self.config[key] = value
+            self.confirm(f"{key.rstrip('34')} = {value}")
+        else:
+            self.push("INVALID_PARAMETER")
 
 
 @pytest.fixture

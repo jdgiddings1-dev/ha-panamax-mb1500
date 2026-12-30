@@ -17,13 +17,21 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailedUnreachable,
 )
 
-from .client import PanamaxClient, PanamaxError
-from .const import SCAN_INTERVAL, STALE_AFTER
+from .client import SETTINGS, PanamaxClient, PanamaxError
+from .const import CUTOFF_BANKS, CYCLE_DELAY, SCAN_INTERVAL, STALE_AFTER
 
 _LOGGER = logging.getLogger(__name__)
-CONFIG_EVERY = timedelta(minutes=10).total_seconds()
-# Reported only when they change or on the slow config poll, so never "stale".
-UNPOLLED = {"BUZZER", "LOWBAT", "TIME", "BATTSTATE", "AVRSTATE"}
+# Settings rarely change, so every second update is enough: about once a minute.
+CONFIG_EVERY = timedelta(seconds=50).total_seconds()
+# Reported only when they change, or not on every update, so never "stale".
+UNPOLLED = {
+    *SETTINGS,
+    *(f"BTHRESH{bank}" for bank in CUTOFF_BANKS),
+    "LOWBAT",
+    "TIME",
+    "BATTSTATE",
+    "AVRSTATE",
+}
 
 type PanamaxConfigEntry = ConfigEntry[PanamaxCoordinator]
 
@@ -63,6 +71,7 @@ class PanamaxCoordinator(DataUpdateCoordinator[dict[str, str]]):
         self.client = PanamaxClient(
             entry.data[CONF_HOST], entry.data[CONF_PORT], self._on_push
         )
+        self.cycle_delay = CYCLE_DELAY
         self._config_read = float("-inf")
 
     def current(self) -> dict[str, str]:

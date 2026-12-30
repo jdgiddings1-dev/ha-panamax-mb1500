@@ -54,10 +54,10 @@ class BuzzerSwitch(PanamaxSwitch):
     """The alarm that sounds while running on battery."""
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._run(self.coordinator.client.set_buzzer(True))
+        await self._run(self.coordinator.client.set_setting("BUZZER", "ON"))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._run(self.coordinator.client.set_buzzer(False))
+        await self._run(self.coordinator.client.set_setting("BUZZER", "OFF"))
 
 
 class BankSwitch(PanamaxSwitch):

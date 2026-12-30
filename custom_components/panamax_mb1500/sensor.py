@@ -18,6 +18,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .client import to_number
 from .coordinator import PanamaxConfigEntry
 from .entity import PanamaxEntity
 
@@ -86,13 +87,7 @@ class PanamaxSensor(PanamaxEntity, SensorEntity):
     @property
     def native_value(self) -> float | str | None:
         value = self.coordinator.data.get(self.entity_description.key)
-        if value is None:
-            return None
         if self.entity_description.key == "PWR":
-            status = value.lower().replace(" ", "_")
+            status = (value or "").lower().replace(" ", "_")
             return status if status in STATUSES else None
-        try:
-            number = float(value.rstrip("%"))
-        except ValueError:
-            return None
-        return int(number) if number.is_integer() else number
+        return to_number(value)

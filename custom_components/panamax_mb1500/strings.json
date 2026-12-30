@@ -49,6 +49,29 @@
           "test": "Self-test"
         }
       }
+    },
+    "select": {
+      "voltage_regulation": {
+        "state": {
+          "off": "Off",
+          "standard": "Standard",
+          "sensitive": "Sensitive"
+        }
+      },
+      "display_scrolling": {
+        "state": {
+          "off": "Off",
+          "5_seconds": "Every 5 seconds",
+          "10_seconds": "Every 10 seconds"
+        }
+      },
+      "display_sleep": {
+        "state": {
+          "off": "Off",
+          "30_seconds": "After 30 seconds",
+          "60_seconds": "After 60 seconds"
+        }
+      }
     }
   }
 }

@@ -10,7 +10,7 @@ from homeassistant.components.button import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import BANKS, CYCLE_DELAY
+from .const import BANKS
 from .coordinator import PanamaxConfigEntry
 from .entity import PanamaxEntity
 
@@ -26,7 +26,7 @@ async def async_setup_entry(
 
 
 class CycleButton(PanamaxEntity, ButtonEntity):
-    """Turns a bank off and, after CYCLE_DELAY seconds, on again."""
+    """Turns a bank off and, after the power cycle time, on again."""
 
     def __init__(self, coordinator, bank: int) -> None:
         super().__init__(
@@ -41,4 +41,6 @@ class CycleButton(PanamaxEntity, ButtonEntity):
         self._bank = bank
 
     async def async_press(self) -> None:
-        await self._run(self.coordinator.client.cycle_bank(self._bank, CYCLE_DELAY))
+        await self._run(
+            self.coordinator.client.cycle_bank(self._bank, self.coordinator.cycle_delay)
+        )

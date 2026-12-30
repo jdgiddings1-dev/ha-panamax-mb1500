@@ -111,7 +111,9 @@ async def test_one_reading_missing_from_the_start(hass, ups):
     entry = await setup(hass, ups)
     got = states(hass)
     assert got.pop(f"sensor.{P}_battery") == "unknown"
-    assert got.pop(f"switch.{P}_buzzer") == "unknown"
+    settings = [e for e in got if e.startswith(("number.", "select.", "switch."))]
+    assert len(settings) == 7
+    assert {got.pop(e) for e in settings} == {"unknown"}
     assert not {"unknown", "unavailable"} & set(got.values())
 
     # The next update asks again, also for the settings.
