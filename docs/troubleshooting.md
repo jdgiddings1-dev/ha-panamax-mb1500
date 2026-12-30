@@ -14,6 +14,19 @@ Home Assistant can't reach the address you entered on port 23 or port 80.
 </details>
 
 <details>
+<summary>The UPS isn't discovered</summary>
+
+Home Assistant finds the card by its MAC address, which starts with `10:65:A3`. It looks
+when it starts, about once an hour, and when the card asks the router for an address, but
+only on its own network. If the UPS is on another network, Home Assistant only sees it
+when a router integration tracks the card.
+
+You can always add the UPS by hand with its address. Do that too if you changed the
+card's telnet port, because a discovered UPS is set up on port 23.
+
+</details>
+
+<details>
 <summary>Setup says "Connected, but the UPS did not answer"</summary>
 
 The card works, but the UPS is not responding through it. It can be busy with something
@@ -39,8 +52,9 @@ The UPS can't be reached. The integration keeps trying, and recovers by itself o
 UPS answers.
 
 1. Check that the card's network cable is connected and its lights are on.
-2. Check whether its address changed. If so, choose **Reconfigure** on the integration
-   and enter the new one. Your entities and their history are kept.
+2. Check whether its address changed. Home Assistant only notices that by itself when it
+   can discover the UPS. If it doesn't, choose **Reconfigure** on the integration and
+   enter the new address. Your entities and their history are kept.
 
 </details>
 

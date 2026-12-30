@@ -2,10 +2,19 @@
 
 import aiohttp
 import pytest
-from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.config_entries import (
+    SOURCE_DHCP,
+    SOURCE_IGNORE,
+    SOURCE_USER,
+    ConfigEntryState,
+)
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+from homeassistant.loader import async_get_dhcp
 from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.panamax_mb1500 import config_flow
 
 DOMAIN = "panamax_mb1500"
 HOST = "127.0.0.1"
@@ -239,3 +248,166 @@ async def test_older_entry_is_left_alone_when_unsure(hass, ups, card_page, respo
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.data == data
     assert entry.state is ConfigEntryState.LOADED
+
+
+@pytest.fixture
+def discovery(monkeypatch, ups):
+    """Try as often as usual, but without the pauses, and on the simulated port."""
+    tries = len(config_flow.DISCOVERY_PAUSES)
+    monkeypatch.setattr(config_flow, "DISCOVERY_PAUSES", (0,) * tries)
+    monkeypatch.setattr(config_flow, "DEFAULT_PORT", ups.port)
+    return tries
+
+
+async def discover(hass, ip=HOST):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_DHCP},
+        data=DhcpServiceInfo(ip=ip, hostname="", macaddress=MAC.replace(":", "")),
+    )
+    await hass.async_block_till_done()
+    return result
+
+
+async def confirm(hass, flow):
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    await hass.async_block_till_done()
+    return result
+
+
+async def test_what_is_discovered(hass, enable_custom_integrations):
+    """Panamax's MAC addresses, and every UPS that is already set up."""
+    assert [m for m in await async_get_dhcp(hass) if m["domain"] == DOMAIN] == [
+        {"domain": DOMAIN, "macaddress": "1065A3*"},
+        {"domain": DOMAIN, "registered_devices": True},
+    ]
+
+
+async def test_discovery(hass, ups, discovery):
+    flow = await discover(hass)
+    assert flow["type"] is FlowResultType.FORM
+    assert flow["step_id"] == "discovery_confirm"
+    assert flow["description_placeholders"] == {"host": HOST}
+    assert ups.received == []  # the UPS itself is left alone until it's confirmed
+
+    result = await confirm(hass, flow)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == SERIAL
+    assert result["data"] == {
+        "host": HOST,
+        "port": ups.port,
+        "card_version": "V1.3.059.026",
+        "ups_version": "AO13A5",
+        "mac": MAC,
+    }
+    assert all(message.startswith("?") for message in ups.received)
+
+
+async def test_discovery_recovers(hass, ups, discovery):
+    flow = await discover(hass)
+    ups.answers = False
+    result = await confirm(hass, flow)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    assert result["errors"] == {"base": "no_answer"}
+
+    ups.answers = True
+    result = await confirm(hass, result)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize(
+    "page",
+    ["<html>Something else</html>", CARD_PAGE.replace("MB1500", "M4315")],
+)
+async def test_other_products_are_not_offered(hass, card_page, discovery, page):
+    serve(card_page, text=page)
+    result = await discover(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_supported"
+
+
+@pytest.mark.parametrize("error", [aiohttp.ClientError, TimeoutError])
+async def test_discovery_waits_for_a_starting_card(hass, monkeypatch, discovery, error):
+    """Home Assistant reports an address once, before the web page works."""
+    read, tries = config_flow.async_read_card_info, []
+
+    async def starting(*args):
+        tries.append(args)
+        if len(tries) < discovery:
+            raise error
+        return await read(*args)
+
+    monkeypatch.setattr(config_flow, "async_read_card_info", starting)
+    assert (await discover(hass))["step_id"] == "discovery_confirm"
+    assert len(tries) == discovery
+
+
+async def test_discovery_gives_up(hass, card_page, discovery):
+    serve(card_page, exc=aiohttp.ClientError)
+    result = await discover(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
+    assert card_page.call_count == discovery
+
+
+@pytest.mark.parametrize("known_mac", [{"mac": MAC}, {}])
+async def test_known_ups_is_followed(hass, ups, discovery, known_mac):
+    """It works again at the new address, and keeps its port."""
+    entry = known_entry(hass)
+    data = {"host": "127.0.0.2", "port": ups.port, **known_mac}
+    hass.config_entries.async_update_entry(entry, data=data)
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+    result = await discover(hass)
+    assert result["reason"] == "already_configured"
+    assert (entry.data["host"], entry.data["port"]) == (HOST, ups.port)
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_same_address_is_not_checked_again(hass, ups, card_page, discovery):
+    entry = known_entry(hass)
+    data = {"host": HOST, "port": ups.port, "mac": MAC}
+    hass.config_entries.async_update_entry(entry, data=data)
+
+    result = await discover(hass)
+    assert result["reason"] == "already_configured"
+    assert card_page.call_count == 0
+    assert ups.received == []
+
+
+async def test_host_name_is_kept(hass, discovery):
+    entry = known_entry(hass)
+    data = {"host": "ups.example", "port": 23, "mac": MAC}
+    hass.config_entries.async_update_entry(entry, data=data)
+
+    result = await discover(hass)
+    assert result["reason"] == "already_configured"
+    assert entry.data == data
+
+
+async def test_another_ups_is_never_followed(hass, discovery):
+    """The serial number decides, not the MAC address."""
+    entry = known_entry(hass, unique_id="another-ups")
+    data = {"host": "192.0.2.1", "port": 23, "mac": MAC}
+    hass.config_entries.async_update_entry(entry, data=data)
+
+    result = await discover(hass)
+    assert result["step_id"] == "discovery_confirm"
+    assert entry.data == data
+
+
+async def test_add_by_hand_while_discovered(hass, ups, discovery):
+    await discover(hass)
+    result = await submit(hass, await start_user_flow(hass), ups.port)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert hass.config_entries.flow.async_progress() == []
+
+
+async def test_ignored_ups_stays_ignored(hass, discovery):
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=SERIAL, source=SOURCE_IGNORE)
+    entry.add_to_hass(hass)
+    result = await discover(hass)
+    assert result["reason"] == "already_configured"
+    assert entry.data == {}

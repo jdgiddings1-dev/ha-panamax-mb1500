@@ -1,25 +1,34 @@
-"""Config flow: asks for the address and checks that an MB1500 answers there."""
+"""Config flow: finds the UPS or asks for its address, and checks that it answers."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
 import aiohttp
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PORT
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+from homeassistant.util.network import is_ip_address
 
 from .client import DEFAULT_PORT, STATUS_QUERIES, PanamaxClient, PanamaxError
 from .const import DOMAIN
 from .coordinator import async_read_card_info
 
 _LOGGER = logging.getLogger(__name__)
+# A card that starts up asks for an address before its web page works, and Home
+# Assistant reports an address only once. So try for a minute, with these pauses.
+DISCOVERY_PAUSES = (0, 5, 10, 20, 25)
 
 
 class PanamaxConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add the UPS, or change its address."""
+
+    _host: str
 
     async def _async_check(
         self, user_input: dict[str, Any]
@@ -48,7 +57,10 @@ class PanamaxConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             info, errors = await self._async_check(user_input)
             if not errors:
-                await self.async_set_unique_id(info.pop("serial"))
+                # Adding it by hand also works while it is shown as discovered.
+                await self.async_set_unique_id(
+                    info.pop("serial"), raise_on_progress=False
+                )
                 if step_id == "reconfigure":
                     self._abort_if_unique_id_mismatch(reason="wrong_device")
                     return self.async_update_reload_and_abort(
@@ -59,6 +71,13 @@ class PanamaxConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title="Panamax MB1500", data={**user_input, **info}
                 )
+        if step_id == "discovery_confirm":
+            self._set_confirm_only()
+            return self.async_show_form(
+                step_id=step_id,
+                description_placeholders={"host": self._host},
+                errors=errors,
+            )
         shown = user_input or defaults
         return self.async_show_form(
             step_id=step_id,
@@ -86,3 +105,43 @@ class PanamaxConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self._async_form(
             "reconfigure", user_input, dict(self._get_reconfigure_entry().data)
         )
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
+        """Offer a new UPS, or follow a known one to its new address."""
+        self._host = discovery_info.ip
+        mac = format_mac(discovery_info.macaddress)
+        for entry in self._async_current_entries(include_ignore=False):
+            if (entry.data.get(CONF_MAC), entry.data[CONF_HOST]) == (mac, self._host):
+                await self.async_set_unique_id(entry.unique_id)
+                self._abort_if_unique_id_configured()
+
+        for pause in DISCOVERY_PAUSES:
+            await asyncio.sleep(pause)
+            try:
+                info = await async_read_card_info(self.hass, self._host)
+                break
+            except (aiohttp.ClientError, TimeoutError) as err:
+                _LOGGER.debug("Card page failed: %r", err)
+        else:
+            return self.async_abort(reason="cannot_connect")
+        # Other Panamax products have the same kind of MAC address.
+        if not info["serial"] or not info["ups_version"]:
+            return self.async_abort(reason="not_supported")
+
+        known = await self.async_set_unique_id(info["serial"])
+        # A host name keeps pointing to the UPS by itself.
+        follow = known and is_ip_address(known.data.get(CONF_HOST, ""))
+        self._abort_if_unique_id_configured(
+            updates={CONF_HOST: self._host} if follow else None
+        )
+        self.context["title_placeholders"] = {"host": self._host}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            user_input = {CONF_HOST: self._host, CONF_PORT: DEFAULT_PORT}
+        return await self._async_form("discovery_confirm", user_input, {})

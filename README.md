@@ -82,13 +82,19 @@ folder of your Home Assistant configuration, then restart.
 
 ## Set up
 
+Home Assistant often finds the UPS by itself. If it's shown as discovered under
+**Settings > Devices & services**, choose **Add** there and confirm.
+
+Otherwise, add it by hand:
+
 1. Find the card's IP address on the UPS display, under **Setup > System Info**.
    Reserve that address in your router so it doesn't change.
 2. In Home Assistant, go to **Settings > Devices & services > Add integration** and
    choose **Panamax MB1500**.
 3. Enter the address. Leave the port at 23 unless you changed it on the card.
 
-If the address changes later, choose **Reconfigure** on the integration.
+If the address changes later and Home Assistant can see that, it follows the UPS by
+itself. If not, choose **Reconfigure** on the integration.
 
 ## More help
 

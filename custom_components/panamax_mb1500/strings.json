@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "Panamax MB1500 ({host})",
     "step": {
       "user": {
         "title": "Panamax MB1500",
@@ -24,6 +25,10 @@
           "host": "The address of the UPS's BlueBOLT-CV1 network card, for example 192.0.2.10. You can find it on the UPS display under Setup > System Info.",
           "port": "The port the card uses for telnet. This is 23 unless you changed it on the card."
         }
+      },
+      "discovery_confirm": {
+        "title": "Panamax MB1500",
+        "description": "Found a UPS at {host}. Do you want to add it to Home Assistant?"
       }
     },
     "error": {
@@ -33,6 +38,9 @@
     },
     "abort": {
       "already_configured": "This UPS is already set up.",
+      "already_in_progress": "This UPS is already being set up.",
+      "cannot_connect": "Could not connect to the network card.",
+      "not_supported": "This is not an MB1500 with a BlueBOLT-CV1 card.",
       "reconfigure_successful": "The address was changed.",
       "wrong_device": "That address belongs to a different UPS."
     }
