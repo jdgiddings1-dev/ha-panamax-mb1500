@@ -57,9 +57,19 @@ every entity becomes unavailable until it answers again.
 > anything down first. Check what is plugged into a bank before you enable its
 > controls.
 
+## Security
+
+The BlueBOLT-CV1 card has little protection of its own, with or without this
+integration:
+
+- **Telnet has no password.** Anyone who can reach port 23 can switch the outlets.
+- **The web page and FTP server can be open too.** On the card this was tested with,
+  neither asked for a login. You can turn FTP off on the card's administration page. The
+  integration doesn't use it.
+
 > [!IMPORTANT]
-> The card's telnet port has no password. Anyone who can reach it can switch the
-> outlets, so keep it off guest networks and never expose it to the internet.
+> Keep the card off guest networks and never expose it to the internet. The safest setup
+> is a firewall rule that lets only Home Assistant reach it, on ports 23 and 80.
 
 ## Install
 

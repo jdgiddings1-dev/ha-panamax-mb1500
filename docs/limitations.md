@@ -1,21 +1,20 @@
 # Known limitations
 
-- **Very short outages can be missed.** Readings refresh every 30 seconds, and settings
+What this integration can't do, or can't do well:
+
+- **It can miss very short outages.** It reads the UPS every 30 seconds. Settings
   changed on the UPS itself show up within about a minute.
-- **There is no estimate of the time left on battery.** The UPS only mentions it during
-  an outage, and the integration doesn't show it.
-- **A self-test can't be started from Home Assistant.** Use **UPS Test** in the UPS
-  menu.
-- **Some settings are only in the UPS menu:** the external battery and everything about
-  infrared.
-- **There is no energy (kWh) sensor.** You can make one from *Power* with Home
+- **It doesn't show the time left on battery.** The UPS only mentions that during an
+  outage.
+- **It has no energy (kWh) sensor.** You can make one from *Power* with Home
   Assistant's Integral helper.
-- **You can't raise a battery cutoff above the present battery level.** The UPS turns
-  a bank off when the battery is below its cutoff, so it could lose power at once.
-- **The card's telnet port has no password.** Anyone who can reach it can switch the
-  outlets. The safest setup is a firewall rule that lets only Home Assistant reach the
-  card.
-- **The card's web page and FTP server are open too.** On the card this was tested with,
-  neither asked for a login. You can turn FTP off on the card's administration page, and
-  the integration doesn't use it. Leave the web page's login off: setup and
-  **Reconfigure** read the serial number there and can't log in.
+- **It can't start a self-test, or change the external battery and infrared settings.**
+  Use the UPS menu for those.
+- **It won't raise a battery cutoff above the present battery level.** This is on
+  purpose: the UPS turns a bank off when the battery is below its cutoff, so the bank
+  could lose power at once.
+- **It can't log in to the card's web page.** Setup and **Reconfigure** read the serial
+  number there, so leave the page's login off.
+
+For what to know about the card itself, see
+[Security](https://github.com/jdgiddings1-dev/ha-panamax-mb1500#security).
