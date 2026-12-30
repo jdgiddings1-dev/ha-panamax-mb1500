@@ -63,11 +63,15 @@ power twice.
 </details>
 
 <details>
-<summary>A bank turned off during an outage, while others stayed on</summary>
+<summary>Bank 3 or 4 turned off, or doesn't turn on, while the others work</summary>
 
 Banks 3 and 4 turn off when the battery drops below their cutoff. At 100%, that can be as
 soon as the UPS switches to battery. Lower **Bank 3 battery cutoff** or **Bank 4 battery
 cutoff**, or move the equipment to bank 1 or 2, which have no cutoff.
+
+Raising a cutoff above the present battery level can turn the bank off right away. The
+manual also says that the UPS only switches banks 3 and 4 while the battery is above their
+cutoff, so with a high cutoff they may not turn on again after a power cycle.
 
 </details>
 

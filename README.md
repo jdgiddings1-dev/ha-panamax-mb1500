@@ -41,12 +41,12 @@ You also need Home Assistant 2026.12 or newer, able to reach the card on ports 2
 | On battery, low battery | For [outage automations](https://github.com/jdgiddings1-dev/ha-panamax-mb1500/blob/main/docs/automations.md) |
 | Bank 1–4 | Whether each outlet bank is on |
 | Buzzer | Turns the outage alarm on or off |
-| Bank 3–4 battery cutoff | The bank turns off in an outage when the battery drops below this, 20–100% |
+| Bank 3–4 battery cutoff | The bank turns off in an outage when the battery drops below this, 20–100%. Above the present battery level, it can turn off right away |
 | Voltage regulation | Off, standard or sensitive |
 | Display brightness, scrolling and sleep | For example, to dim the display at night |
 | Bank 1–4 switches | **Disabled by default** |
 | Power cycle bank 1–4 buttons | **Disabled by default.** Turns a bank off, then on again |
-| Power cycle time | **Disabled by default.** How long those buttons keep a bank off, from 5 seconds to 1 hour. Starts at 10 seconds |
+| Power cycle time | **Disabled by default.** How long those buttons keep a bank off, from 5 to 65,536 seconds (about 18 hours). Starts at 10 seconds |
 
 Readings refresh every 30 seconds, and settings about once a minute. If the UPS leaves
 out a single reading, that entity shows "unknown". If the UPS can't be reached at all,

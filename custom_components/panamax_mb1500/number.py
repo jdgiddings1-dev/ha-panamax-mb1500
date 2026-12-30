@@ -13,7 +13,6 @@ from homeassistant.components.number import (
 )
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .client import to_number
@@ -97,20 +96,9 @@ class CutoffNumber(SettingNumber):
         self._bank = bank
 
     async def async_set_native_value(self, value: float) -> None:
-        level = self._round_up(value)
-        battery = to_number(self.coordinator.data.get("BATTERY"))
-        current = self.native_value
-        # The UPS turns the bank off once the battery is below the cutoff, so a
-        # cutoff above the present level could cut its power right now.
-        if (current is None or level > current) and (
-            battery is None or level > battery
-        ):
-            charge = "unknown" if battery is None else f"{battery:g}%"
-            raise ServiceValidationError(
-                f"Panamax MB1500: a cutoff of {level}% could turn bank {self._bank} "
-                f"off right away, because the battery level is {charge}"
-            )
-        await self._run(self.coordinator.client.set_cutoff(self._bank, level))
+        await self._run(
+            self.coordinator.client.set_cutoff(self._bank, self._round_up(value))
+        )
 
 
 class BrightnessNumber(SettingNumber):

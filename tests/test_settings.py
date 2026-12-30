@@ -111,32 +111,16 @@ async def test_ignored_setting_raises(hass, ups):
     assert state(hass, BRIGHTNESS) == "100"
 
 
-async def test_cutoff_never_raised_above_battery(hass, ups):
-    """That could turn the bank off at once."""
-    ups.battery = 60
-    await setup(hass, ups)
-    with pytest.raises(ServiceValidationError, match="70% could turn bank 4 off"):
-        await set_number(hass, CUTOFF_4, 70)
-    # 61 is rounded up to 70 by the UPS, so it is just as unsafe.
-    with pytest.raises(ServiceValidationError, match="battery level is 60%"):
-        await set_number(hass, CUTOFF_4, 61)
-    assert commands(ups) == []
-
-    await set_number(hass, CUTOFF_4, 60)
-    # Lowering is always safe, also while still above the battery level.
-    await set_number(hass, CUTOFF_3, 80)
-    assert commands(ups) == ["!SET_BATTHRESH 4 60", "!SET_BATTHRESH 3 80"]
-
-
-@pytest.mark.parametrize("missing", ["?BATTERYSTAT", "?LIST_CONFIG"])
-async def test_cutoff_needs_to_know_the_situation(hass, ups, missing):
-    """Without the battery level or the present cutoff, nothing risky is sent."""
+@pytest.mark.parametrize("missing", [None, "?BATTERYSTAT", "?LIST_CONFIG"])
+async def test_cutoff_can_be_set_at_any_battery_level(hass, ups, missing):
+    """The user decides, also when the battery level or the cutoff was not known."""
     ups.battery = 60
     ups.special = {missing: []}
     await setup(hass, ups)
-    with pytest.raises(ServiceValidationError):
-        await set_number(hass, CUTOFF_4, 100)
-    assert commands(ups) == []
+    ups.special = {}
+    await set_number(hass, CUTOFF_4, 100)
+    assert commands(ups) == ["!SET_BATTHRESH 4 100"]
+    assert state(hass, CUTOFF_4) == "100"
 
 
 async def test_changing_every_setting_leaves_the_outlets_alone(hass, ups):
@@ -156,19 +140,20 @@ async def test_changing_every_setting_leaves_the_outlets_alone(hass, ups):
     assert set(ups.banks.values()) == {"ON"}
 
 
-async def test_power_cycle_time(hass, ups):
+@pytest.mark.parametrize("seconds", [5, 45, 65536])
+async def test_power_cycle_time(hass, ups, seconds):
     await setup(hass, ups, CYCLE)
     assert state(hass, "number.time") == "10"
-    await set_number(hass, "number.time", 45)
-    assert state(hass, "number.time") == "45"
+    await set_number(hass, "number.time", seconds)
+    assert state(hass, "number.time") == str(seconds)
     assert commands(ups) == []
     await hass.services.async_call(
         "button", "press", {"entity_id": "button.cycle_4"}, blocking=True
     )
-    assert commands(ups) == ["#CYCLE 4:45"]
+    assert commands(ups) == [f"#CYCLE 4:{seconds}"]
 
 
-@pytest.mark.parametrize("value", [4, 3601])
+@pytest.mark.parametrize("value", [4, 65537])
 async def test_power_cycle_time_limits(hass, ups, value):
     await setup(hass, ups, CYCLE)
     with pytest.raises(ServiceValidationError):
