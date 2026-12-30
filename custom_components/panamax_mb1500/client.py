@@ -16,6 +16,7 @@ import asyncio
 import logging
 import re
 import time
+from collections import deque
 from collections.abc import Callable
 
 _LOGGER = logging.getLogger(__name__)
@@ -96,6 +97,8 @@ class PanamaxClient:
         self.port = port
         self.values: dict[str, str] = {}
         self.updated: dict[str, float] = {}
+        # The latest messages in both directions, for diagnostics.
+        self.traffic: deque[tuple[float, str]] = deque(maxlen=200)
         self._on_push = on_push
         self._reader_task: asyncio.Task[None] | None = None
         self._writer: asyncio.StreamWriter | None = None
@@ -161,6 +164,7 @@ class PanamaxClient:
             return
         _LOGGER.debug("Received %s", line)
         self._last_line = time.monotonic()
+        self.traffic.append((self._last_line, f"< {line}"))
         if (parsed := parse_line(line)) is None:
             return
         key, value = parsed
@@ -181,6 +185,7 @@ class PanamaxClient:
         while (now := time.monotonic()) < min(self._last_line + SETTLE, give_up):
             await asyncio.sleep(min(self._last_line + SETTLE, give_up) - now)
         _LOGGER.debug("Sending %s", message)
+        self.traffic.append((time.monotonic(), f"> {message}"))
         try:
             self._writer.write(message.encode("ascii") + b"\r")
             await self._writer.drain()

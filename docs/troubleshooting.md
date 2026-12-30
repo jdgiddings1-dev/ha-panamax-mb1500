@@ -49,7 +49,7 @@ UPS answers.
 
 The UPS left out that value for a few minutes, which can happen when it is busy. It
 normally returns with one of the next updates. If it stays unknown, please open an issue
-with a debug log.
+and attach the diagnostics.
 
 </details>
 
@@ -75,6 +75,7 @@ cutoff, so with a high cutoff they may not turn on again after a power cycle.
 
 </details>
 
-**Still stuck?** Turn on debug logging on the integration's page, reproduce the problem,
-and attach the log to an issue. It contains every message to and from the UPS, and the
-card's IP address if it can't be reached.
+**Still stuck?** Right after the problem happens, open the menu on the integration's page,
+choose **Download diagnostics**, and attach the file to an issue. It holds the latest
+messages to and from the UPS. The card's address, MAC address and serial number are left
+out.

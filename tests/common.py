@@ -11,7 +11,12 @@ def add_entry(hass, ups, **kw):
         domain=DOMAIN,
         title="Panamax MB1500",
         unique_id="123-4",
-        data={"host": "127.0.0.1", "port": ups.port, "ups_version": "AO13A5"},
+        data={
+            "host": "127.0.0.1",
+            "port": ups.port,
+            "ups_version": "AO13A5",
+            "mac": "00:00:5e:00:53:01",
+        },
         **kw,
     )
     entry.add_to_hass(hass)

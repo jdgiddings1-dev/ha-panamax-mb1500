@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.const import Platform
+from homeassistant.const import CONF_MAC, Platform
 from homeassistant.core import HomeAssistant
 
 from .coordinator import PanamaxConfigEntry, PanamaxCoordinator
@@ -24,6 +24,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: PanamaxConfigEntry) -> b
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if CONF_MAC not in entry.data:
+        entry.async_create_background_task(
+            hass, coordinator.async_complete_entry(), "panamax_mb1500 MAC address"
+        )
     return True
 
 

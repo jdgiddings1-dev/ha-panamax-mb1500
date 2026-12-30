@@ -2,8 +2,9 @@
 
 import aiohttp
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 DOMAIN = "panamax_mb1500"
@@ -24,19 +25,27 @@ CARD_PAGE = """
 <th align=left><input name=r value="AO13A5" disabled></th>
 </tr>
 """
+LAN_PAGE = """
+<tr><td >MAC address</td>
+<td colspan="4" align="left">
+<input disabled value="00-00-5E-00-53-01" name="c" size="17" maxLength="17"></td>
+</tr>
+"""
+MAC = "00:00:5e:00:53:01"
 
 
 @pytest.fixture(autouse=True)
 def card_page(aioclient_mock):
-    """Serve the card's web page."""
-    aioclient_mock.get(f"http://{HOST}/", text=CARD_PAGE)
+    """Serve the card's web pages."""
+    serve(aioclient_mock, text=CARD_PAGE)
     return aioclient_mock
 
 
-def serve(card_page, **response):
-    """Replace what the card's web page answers."""
+def serve(card_page, lan=None, **response):
+    """Replace what the card's web pages answer."""
     card_page.clear_requests()
     card_page.get(f"http://{HOST}/", **response)
+    card_page.get(f"http://{HOST}/1Lan.htm", **(lan or {"text": LAN_PAGE}))
 
 
 def break_telnet(ups, card_page):
@@ -125,6 +134,7 @@ async def test_user_flow(hass, ups):
         "port": ups.port,
         "card_version": "V1.3.059.026",
         "ups_version": "AO13A5",
+        "mac": MAC,
     }
 
 
@@ -178,3 +188,54 @@ async def test_reconfigure_other_ups(hass, ups):
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "wrong_device"
     assert entry.data == {"host": "192.0.2.1", "port": 23}
+
+
+@pytest.mark.parametrize(
+    "lan",
+    [{"exc": aiohttp.ClientError}, {"exc": TimeoutError}, {"text": "<html></html>"}],
+)
+async def test_setup_works_without_mac_address(hass, ups, card_page, lan):
+    serve(card_page, lan=lan, text=CARD_PAGE)
+    result = await submit(hass, await start_user_flow(hass), ups.port)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "mac" not in result["data"]
+
+
+async def test_mac_address_is_added_to_an_older_entry(hass, ups):
+    entry = known_entry(hass)
+    data = {"host": HOST, "port": ups.port, "ups_version": "OLD"}
+    hass.config_entries.async_update_entry(entry, data=data)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert entry.data == {
+        "host": HOST,
+        "port": ups.port,
+        "mac": MAC,
+        "ups_version": "AO13A5",
+        "card_version": "V1.3.059.026",
+    }
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert device.connections == {(dr.CONNECTION_NETWORK_MAC, MAC)}
+    assert device.sw_version == "AO13A5"
+    assert entry.state is ConfigEntryState.LOADED
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"exc": aiohttp.ClientError},
+        {"text": CARD_PAGE.replace("1234567890-1234", "another-ups")},
+        {"text": CARD_PAGE, "lan": {"exc": TimeoutError}},
+    ],
+)
+async def test_older_entry_is_left_alone_when_unsure(hass, ups, card_page, response):
+    """It keeps working, and never gets the details of another UPS."""
+    serve(card_page, **response)
+    entry = known_entry(hass)
+    data = {"host": HOST, "port": ups.port}
+    hass.config_entries.async_update_entry(entry, data=data)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data == data
+    assert entry.state is ConfigEntryState.LOADED
