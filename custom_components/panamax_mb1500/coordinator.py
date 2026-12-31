@@ -110,7 +110,7 @@ class PanamaxCoordinator(DataUpdateCoordinator[dict[str, str]]):
             configuration_url=f"http://{self.client.host}/",
         )
         if mac := entry.data.get(CONF_MAC):
-            info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
+            info.connections = {(CONNECTION_NETWORK_MAC, mac)}
         return info
 
     async def async_complete_entry(self) -> None:
@@ -127,7 +127,7 @@ class PanamaxCoordinator(DataUpdateCoordinator[dict[str, str]]):
             self.config_entry, data={**self.config_entry.data, **info}
         )
         dr.async_get(self.hass).async_get_or_create(
-            config_entry_id=self.config_entry.entry_id, **self.device_info
+            config_entry_id=self.config_entry.entry_id, **self.device_info.as_dict()
         )
 
     def current(self) -> dict[str, str]:

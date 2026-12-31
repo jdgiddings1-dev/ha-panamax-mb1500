@@ -20,6 +20,19 @@ def _fast(socket_enabled, monkeypatch):
         monkeypatch.setattr(client, name, value)
 
 
+@pytest.fixture(autouse=True)
+def _no_warnings_about_us(caplog):
+    """Fail when Home Assistant reports outdated code in this integration."""
+    yield
+    reports = [
+        record.getMessage()
+        for phase in ("setup", "call")
+        for record in caplog.get_records(phase)
+        if "integration 'panamax_mb1500'" in record.getMessage()
+    ]
+    assert not reports
+
+
 class FakeUps:
     """Simulated MB1500 that can lose replies, hang up, and fail."""
 
